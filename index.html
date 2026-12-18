@@ -1,0 +1,714 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UC Service Invoice / Receipt Generator</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter for UI, Share Tech Mono & VT323 for Dot-Matrix feel, Libre Baskerville for header serif -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Libre+Baskerville:wght@700&family=Share+Tech+Mono&family=VT323&display=swap" rel="stylesheet">
+    <!-- html2canvas for PNG Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        /* Base UI Font */
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f1f5f9;
+        }
+
+        /* Dot-matrix / Continuous Form Receipt Styling */
+        .receipt-paper {
+            background-color: #faf9f5;
+            background-image:
+                radial-gradient(rgba(0, 0, 0, 0.025) 1px, transparent 0),
+                linear-gradient(180deg, rgba(255,255,255,0.6) 0%, rgba(242,240,232,0.5) 100%);
+            background-size: 6px 6px, 100% 100%;
+            box-shadow: 0 20px 45px -10px rgba(15, 23, 42, 0.25), 0 4px 12px rgba(15, 23, 42, 0.08);
+            position: relative;
+            color: #1e3a8a;
+            overflow: hidden;
+        }
+
+        /* Subtle torn horizontal edges */
+        .torn-top {
+            border-top: 2px dashed #cbd5e1;
+        }
+        .torn-bottom {
+            border-bottom: 2px dashed #cbd5e1;
+        }
+
+        /* Tractor-feed Sprocket Holes */
+        .sprocket-strip {
+            width: 34px;
+            flex-shrink: 0;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 18px 0;
+            position: relative;
+            background: rgba(0, 0, 0, 0.012);
+        }
+        .sprocket-strip-left {
+            border-right: 1px dashed rgba(148, 163, 184, 0.55);
+        }
+        .sprocket-strip-right {
+            border-left: 1px dashed rgba(148, 163, 184, 0.55);
+        }
+        .sprocket-hole {
+            width: 13px;
+            height: 13px;
+            border-radius: 50%;
+            background: #e2e8f0;
+            box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.35), 0 1px 0 rgba(255, 255, 255, 0.8);
+            border: 1px solid #cbd5e1;
+        }
+        .sprocket-reg-mark {
+            width: 14px;
+            height: 14px;
+            background: #334155;
+            border-radius: 1px;
+            box-shadow: inset 0 0 0 2px #faf9f5, inset 0 0 0 3px #475569;
+        }
+
+        /* Typography for Receipt Form */
+        .form-header-title {
+            font-family: 'Libre Baskerville', Georgia, serif;
+            color: #1e3a8a;
+            letter-spacing: 0.02em;
+        }
+        .form-label {
+            color: #1e3a8a;
+            font-family: 'Inter', sans-serif;
+            font-weight: 600;
+            font-size: 0.65rem;
+            letter-spacing: 0.01em;
+        }
+        .dot-matrix-text {
+            font-family: 'Share Tech Mono', 'Courier New', monospace;
+            color: #1f2937;
+            letter-spacing: 0.06em;
+            text-shadow: 0.35px 0 0 rgba(31, 41, 55, 0.35);
+        }
+        .receipt-box {
+            border: 1.25px solid #3b63a8;
+            border-radius: 6px;
+        }
+        .receipt-red {
+            color: #dc2626;
+        }
+
+        /* Stylish logo output matching the original header slot */
+        .receipt-logo-img {
+            width: 96px;
+            height: 62px;
+            object-fit: contain;
+            display: block;
+            filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.12));
+        }
+
+        /* Faint background watermark using uc.jpg / custom logo */
+        .receipt-watermark-img {
+            width: 340px;
+            max-width: 70%;
+            max-height: 220px;
+            object-fit: contain;
+            filter: grayscale(100%) contrast(1.1);
+        }
+
+        /* Print Media Query: Print ONLY the receipt cleanly */
+        @media print {
+            body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            #preview-wrapper {
+                padding: 0 !important;
+                margin: 0 !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                display: flex !important;
+                justify-content: center !important;
+                align-items: flex-start !important;
+            }
+            .receipt-paper {
+                box-shadow: none !important;
+                width: 100% !important;
+                max-width: 820px !important;
+                border: 1px solid #e2e8f0 !important;
+            }
+            @page {
+                size: landscape;
+                margin: 10mm;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen text-slate-800 antialiased">
+
+    <!-- Top Navigation Bar -->
+    <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+        <div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-blue-900 text-white flex items-center justify-center font-bold text-sm tracking-tight shadow-sm">
+                    UC
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-lg font-bold text-slate-900 leading-tight">UC Service Invoice Generator</h1>
+                    <p class="text-xs text-slate-500 hidden sm:block">Customizable continuous-form dot-matrix receipt template</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 sm:gap-3">
+                <button type="button" id="btn-load-sample" class="px-3 py-2 text-xs sm:text-sm font-medium text-blue-700 bg-blue-50 hover:bg-blue-100 rounded-lg border border-blue-200 transition-colors">
+                    Load Sample
+                </button>
+                <button type="button" id="btn-clear-form" class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg border border-slate-200 transition-colors">
+                    Clear / Blank Form
+                </button>
+                <button type="button" id="btn-print" class="px-3 py-2 text-xs sm:text-sm font-medium text-slate-800 bg-white hover:bg-slate-50 rounded-lg border border-slate-300 shadow-sm transition-colors flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+                    <span class="hidden md:inline">Print / Save PDF</span>
+                </button>
+                <button type="button" id="btn-download-png" class="px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-blue-700 hover:bg-blue-800 rounded-lg shadow-sm transition-colors flex items-center gap-1.5">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    <span>Download PNG</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+        <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+
+            <!-- Left Column: Control Panel / Form Inputs -->
+            <section class="no-print xl:col-span-4 bg-white rounded-2xl shadow-sm border border-slate-200 p-5 sm:p-6 space-y-5">
+                <div class="border-b border-slate-100 pb-3 flex items-center justify-between">
+                    <div>
+                        <h2 class="text-sm font-bold text-slate-900 uppercase tracking-wider">Receipt Details</h2>
+                        <p class="text-xs text-slate-500 mt-0.5">Edit any field to update the live preview immediately.</p>
+                    </div>
+                </div>
+
+                <!-- School / Header Info -->
+                <div class="space-y-3">
+                    <h3 class="text-xs font-semibold text-blue-800 uppercase tracking-wide">Institution & Logo</h3>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">School Name / Campus</label>
+                        <input type="text" id="input-school-name" value="UNIVERSITY OF CEBU - MAIN CAMPUS" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Sub-header / Address Lines</label>
+                        <textarea id="input-school-address" rows="2" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none">Sanciangko St., Cebu City, 6000 Philippines
+TIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777</textarea>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Custom Logo Upload (Optional)</label>
+                        <div class="flex items-center gap-2">
+                            <input type="file" id="input-logo-upload" accept="image/*" class="block w-full text-xs text-slate-500 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100 cursor-pointer">
+                            <button type="button" id="btn-reset-logo" class="hidden px-2.5 py-1.5 text-xs font-medium text-red-600 bg-red-50 hover:bg-red-100 rounded-lg border border-red-200 shrink-0">Reset</button>
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <!-- Invoice Metadata -->
+                <div class="space-y-3">
+                    <h3 class="text-xs font-semibold text-blue-800 uppercase tracking-wide">Invoice Information</h3>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Invoice No.</label>
+                            <input type="text" id="input-invoice-no" value="2244-053" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Page / Ref</label>
+                            <input type="text" id="input-page-ref" value="TK" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Date</label>
+                            <input type="text" id="input-date" value="12/13/2026" placeholder="MM/DD/YYYY" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Time</label>
+                            <input type="text" id="input-time" value="09:15 AM" placeholder="HH:MM AM/PM" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Transaction No.</label>
+                            <input type="text" id="input-tx-no" value="99965" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Code / Course / Room</label>
+                            <input type="text" id="input-code" value="C331" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <!-- Student / Payee Details -->
+                <div class="space-y-3">
+                    <h3 class="text-xs font-semibold text-blue-800 uppercase tracking-wide">Payee Details</h3>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Student ID / Ref No.</label>
+                            <input type="text" id="input-student-id" value="26456566
+                            " class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-medium text-slate-700 mb-1">Check No. (Optional)</label>
+                            <input type="text" id="input-check-no" value="" placeholder="Leave blank if cash" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-medium text-slate-700 mb-1">Student Name / Received From</label>
+                        <input type="text" id="input-student-name" value="CLENT VIENCETH FAT" class="w-full px-3 py-2 text-sm border border-slate-300 rounded-lg uppercase font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+                    </div>
+                </div>
+
+                <hr class="border-slate-100">
+
+                <!-- Particulars / Line Items -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xs font-semibold text-blue-800 uppercase tracking-wide">Particulars & Amounts</h3>
+                        <button type="button" id="btn-add-item" class="text-xs font-semibold text-blue-700 hover:text-blue-900 bg-blue-50 hover:bg-blue-100 px-2.5 py-1 rounded-md transition-colors">
+                            + Add Item
+                        </button>
+                    </div>
+                    <div id="items-container" class="space-y-2.5">
+                        <!-- Dynamic line item inputs rendered here -->
+                    </div>
+                </div>
+            </section>
+
+            <!-- Right Column: Live Realistic Receipt Preview -->
+            <section id="preview-wrapper" class="xl:col-span-8 flex flex-col items-center">
+                <!-- Status toast / helper bar -->
+                <div class="no-print w-full max-w-[820px] mb-3 flex items-center justify-between px-1">
+                    <span class="text-xs font-medium text-slate-500 flex items-center gap-1.5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                        Live Preview — Continuous Tractor-Feed Form
+                    </span>
+                    <span id="status-msg" class="text-xs font-medium text-blue-700 opacity-0 transition-opacity duration-300">
+                        Receipt exported successfully!
+                    </span>
+                </div>
+
+                <!-- Scrollable container on very narrow mobile screens -->
+                <div class="w-full overflow-x-auto pb-4 flex justify-center">
+                    <!-- THE RECEIPT ELEMENT (Captured by html2canvas) -->
+                    <div id="receipt-capture" class="receipt-paper torn-top torn-bottom w-[800px] min-w-[800px] flex select-none rounded-sm">
+
+                        <!-- Left Sprocket Tractor-Feed Strip -->
+                        <div class="sprocket-strip sprocket-strip-left">
+                            <div class="sprocket-reg-mark"></div>
+                            <div class="sprocket-hole"></div>
+                            <div class="sprocket-hole"></div>
+                            <div class="sprocket-hole"></div>
+                            <div class="sprocket-hole"></div>
+                            <div class="sprocket-hole"></div>
+                            <div class="sprocket-hole"></div>
+                        </div>
+
+                        <!-- Main Receipt Body -->
+                        <div class="flex-1 px-6 py-5 relative">
+
+                            <!-- Faint Centered Watermark using uc.jpg / custom logo -->
+                            <div class="pointer-events-none absolute inset-0 flex items-center justify-center opacity-[0.09] z-0 overflow-hidden">
+                                <img id="receipt-watermark-img" src="uc.jpg" alt="UC LOGO" class="receipt-watermark-img">
+                            </div>
+
+                            <!-- Receipt Header -->
+                            <div class="relative z-10 flex justify-between items-start gap-4 mb-3">
+                                <!-- Left: Logo + School Name & Address -->
+                                <div class="flex items-start gap-3 flex-1">
+                                    <!-- Logo Slot (uc.jpg output only) -->
+                                    <div id="receipt-logo-container" class="shrink-0 w-[96px] flex items-center justify-center">
+                                        <img id="receipt-logo-img" src="uc.jpg" alt="UC LOGO" class="receipt-logo-img">
+                                    </div>
+
+                                    <!-- Title & Address -->
+                                    <div class="pt-0.5">
+                                        <h2 id="rcpt-school-name" class="form-header-title text-[15.5px] font-bold leading-snug uppercase">
+                                            UNIVERSITY OF CEBU - MAIN CAMPUS
+                                        </h2>
+                                        <p id="rcpt-school-address" class="text-[8.5px] text-blue-900/90 leading-relaxed whitespace-pre-line mt-0.5">
+Sanciangko St., Cebu City, 6000 Philippines
+TIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777</p>
+                                    </div>
+                                </div>
+
+                                <!-- Right: SERVICE INVOICE & Metadata Box -->
+                                <div class="w-[188px] shrink-0">
+                                    <div class="text-right font-bold text-[15px] tracking-wide receipt-red leading-none mb-1.5">
+                                        SERVICE INVOICE
+                                    </div>
+                                    <div class="receipt-box px-2.5 py-1.5 bg-[#faf9f5]/40">
+                                        <div class="grid grid-cols-[54px_1fr] gap-y-0.5 items-baseline">
+                                            <span class="form-label text-[9px] text-right pr-2">Invoice No:</span>
+                                            <span id="rcpt-invoice-no" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">2244-053</span>
+
+                                            <span class="form-label text-[9px] text-right pr-2">Date:</span>
+                                            <span id="rcpt-date" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">12/13/2026</span>
+
+                                            <span class="form-label text-[9px] text-right pr-2">Time:</span>
+                                            <span id="rcpt-time" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">09:15 AM</span>
+
+                                            <span class="form-label text-[9px] text-right pr-2">Page/Ref:</span>
+                                            <span id="rcpt-page-ref" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">TK</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Row 1: Received From -->
+                            <div class="relative z-10 mb-2">
+                                <div class="flex items-end gap-2 mb-0.5 px-1">
+                                    <span class="form-label">Received from:</span>
+                                    <span id="rcpt-student-id" class="dot-matrix-text text-[12.5px] leading-none tracking-widest">274708093</span>
+                                </div>
+                                <div class="receipt-box px-3 py-1.5 flex items-center justify-between min-h-[34px]">
+                                    <span id="rcpt-student-name" class="dot-matrix-text text-[14px] uppercase tracking-wider">CLENT VIENCETH FAT</span>
+                                    <span id="rcpt-code" class="dot-matrix-text text-[13px] tracking-wider pl-4">C331</span>
+                                </div>
+                            </div>
+
+                            <!-- Row 2: In payment of / Particulars to + PHP Amount Box -->
+                            <div class="relative z-10 flex gap-3 mb-2">
+                                <div class="flex-1">
+                                    <div class="form-label px-1 mb-0.5">Particulars to: / In payment of:</div>
+                                    <div class="receipt-box px-3 py-1.5 min-h-[48px] flex flex-col justify-between">
+                                        <span id="rcpt-in-payment-name" class="dot-matrix-text text-[13.5px] uppercase tracking-wider">CLENT VIENCETH FAT</span>
+                                        <div class="flex items-center gap-2 mt-1">
+                                            <span class="form-label text-[9.5px]">Check No.:</span>
+                                            <span id="rcpt-check-no" class="dot-matrix-text text-[12px]"></span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="w-[188px] shrink-0 flex flex-col">
+                                    <div class="h-[17px]"></div>
+                                    <div class="receipt-box px-3 py-1.5 flex-1 flex items-center justify-between min-h-[48px]">
+                                        <span class="form-label text-[11px] font-bold">PHP</span>
+                                        <span id="rcpt-header-amount" class="dot-matrix-text text-[15px] font-semibold tracking-wider">12,951.00</span>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Row 3: Main Particulars Box + Amount Column -->
+                            <div class="relative z-10 flex gap-3">
+                                <div class="flex-1 flex flex-col">
+                                    <div class="form-label px-1 mb-0.5">Particulars</div>
+                                    <div class="receipt-box px-3 py-2.5 min-h-[155px] flex flex-col justify-between">
+                                        <div id="rcpt-items-desc" class="space-y-1.5 dot-matrix-text text-[13px]">
+                                            <div>01  tuition/misc fee</div>
+                                        </div>
+
+                                        <div class="flex items-end justify-between pt-4 mt-2 border-t border-blue-900/10">
+                                            <div class="flex items-baseline gap-2">
+                                                <span class="form-label text-[10px]">Transaction No:</span>
+                                                <span id="rcpt-tx-no" class="dot-matrix-text text-[13.5px]">99965</span>
+                                            </div>
+                                            <span class="font-bold text-[12px] tracking-wider text-blue-900">TOTAL</span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="w-[188px] shrink-0 flex flex-col">
+                                    <div class="h-[17px]"></div>
+                                    <div class="receipt-box px-3 py-2.5 min-h-[155px] flex flex-col justify-between text-right">
+                                        <div id="rcpt-items-amt" class="space-y-1.5 dot-matrix-text text-[13px]">
+                                            <div>12,951.00</div>
+                                        </div>
+
+                                        <div class="pt-4 mt-2 border-t border-blue-900/10">
+                                            <span id="rcpt-total-amount" class="dot-matrix-text text-[15px] font-bold tracking-wider">12,951.00</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- Subtle Form Footer -->
+                            <div class="relative z-10 mt-2 flex justify-between items-center text-[8px] text-blue-900/60 px-1">
+                                <span>OFFICIAL COMPUTER-GENERATED SERVICE INVOICE</span>
+                                <span>Please keep this receipt for future reference.</span>
+                            </div>
+
+                        </div>
+
+                        <!-- Right Sprocket Tractor-Feed Strip -->
+                        <div class="sprocket-strip sprocket-strip-right">
+                            <div class="sprocket-reg-mark"></div>
+                            <div class="sprocket-hole"></div>
+                            <div class="sprocket-hole"></div>
+                            <div class="sprocket-hole"></div>
+                            <div class="sprocket-hole"></div>
+                            <div class="sprocket-hole"></div>
+                            <div class="sprocket-hole"></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <!-- Application Logic -->
+    <script>
+        const DEFAULT_LOGO_SRC = 'uc.jpg';
+
+        // State for dynamic particulars line items
+        let lineItems = [
+            { desc: '01  tuition/misc fee', amount: '12951.00' }
+        ];
+
+        function formatPHP(val) {
+            const num = parseFloat(val);
+            if (isNaN(num)) return '0.00';
+            return num.toLocaleString('en-US', {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2
+            });
+        }
+
+        function escapeHtml(str) {
+            const div = document.createElement('div');
+            div.textContent = str;
+            return div.innerHTML;
+        }
+
+        function setReceiptLogos(src) {
+            document.getElementById('receipt-logo-img').src = src;
+            document.getElementById('receipt-watermark-img').src = src;
+        }
+
+        function renderLineItems() {
+            const container = document.getElementById('items-container');
+            const descTarget = document.getElementById('rcpt-items-desc');
+            const amtTarget = document.getElementById('rcpt-items-amt');
+
+            container.innerHTML = '';
+            descTarget.innerHTML = '';
+            amtTarget.innerHTML = '';
+
+            let total = 0;
+
+            lineItems.forEach((item, index) => {
+                const row = document.createElement('div');
+                row.className = 'flex items-center gap-2';
+                row.innerHTML = `
+                    <input type="text" data-index="${index}" data-field="desc" value="${escapeHtml(item.desc)}" placeholder="Description (e.g. 01 tuition fee)" class="item-input flex-1 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg font-mono focus:ring-2 focus:ring-blue-500 outline-none">
+                    <input type="number" step="0.01" data-index="${index}" data-field="amount" value="${escapeHtml(item.amount)}" placeholder="0.00" class="item-input w-24 px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg font-mono text-right focus:ring-2 focus:ring-blue-500 outline-none">
+                    <button type="button" data-index="${index}" class="btn-remove-item p-1.5 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors" title="Remove item">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                    </button>
+                `;
+                container.appendChild(row);
+
+                const descDiv = document.createElement('div');
+                descDiv.className = 'whitespace-pre-wrap min-h-[18px]';
+                descDiv.textContent = item.desc || '\u00A0';
+                descTarget.appendChild(descDiv);
+
+                const amtNum = parseFloat(item.amount);
+                const hasVal = item.amount !== '' && !isNaN(amtNum);
+                if (hasVal) total += amtNum;
+
+                const amtDiv = document.createElement('div');
+                amtDiv.className = 'min-h-[18px]';
+                amtDiv.textContent = hasVal ? formatPHP(amtNum) : '\u00A0';
+                amtTarget.appendChild(amtDiv);
+            });
+
+            container.querySelectorAll('.item-input').forEach(input => {
+                input.addEventListener('input', (e) => {
+                    const idx = parseInt(e.target.dataset.index, 10);
+                    const field = e.target.dataset.field;
+                    lineItems[idx][field] = e.target.value;
+                    updateReceiptTotalsAndPreview();
+                });
+            });
+
+            container.querySelectorAll('.btn-remove-item').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    const idx = parseInt(e.currentTarget.dataset.index, 10);
+                    if (lineItems.length > 1) {
+                        lineItems.splice(idx, 1);
+                    } else {
+                        lineItems[0] = { desc: '', amount: '' };
+                    }
+                    renderLineItems();
+                });
+            });
+
+            const hasAnyAmount = lineItems.some(i => i.amount !== '' && !isNaN(parseFloat(i.amount)));
+            const formattedTotal = hasAnyAmount ? formatPHP(total) : '';
+            document.getElementById('rcpt-header-amount').textContent = formattedTotal;
+            document.getElementById('rcpt-total-amount').textContent = formattedTotal;
+        }
+
+        function updateReceiptTotalsAndPreview() {
+            const descTarget = document.getElementById('rcpt-items-desc');
+            const amtTarget = document.getElementById('rcpt-items-amt');
+            descTarget.innerHTML = '';
+            amtTarget.innerHTML = '';
+            let total = 0;
+            let hasAnyAmount = false;
+
+            lineItems.forEach(item => {
+                const descDiv = document.createElement('div');
+                descDiv.className = 'whitespace-pre-wrap min-h-[18px]';
+                descDiv.textContent = item.desc || '\u00A0';
+                descTarget.appendChild(descDiv);
+
+                const amtNum = parseFloat(item.amount);
+                const hasVal = item.amount !== '' && !isNaN(amtNum);
+                if (hasVal) {
+                    total += amtNum;
+                    hasAnyAmount = true;
+                }
+                const amtDiv = document.createElement('div');
+                amtDiv.className = 'min-h-[18px]';
+                amtDiv.textContent = hasVal ? formatPHP(amtNum) : '\u00A0';
+                amtTarget.appendChild(amtDiv);
+            });
+
+            const formattedTotal = hasAnyAmount ? formatPHP(total) : '';
+            document.getElementById('rcpt-header-amount').textContent = formattedTotal;
+            document.getElementById('rcpt-total-amount').textContent = formattedTotal;
+        }
+
+        function syncAllFields() {
+            document.getElementById('rcpt-school-name').textContent = document.getElementById('input-school-name').value;
+            document.getElementById('rcpt-school-address').textContent = document.getElementById('input-school-address').value;
+            document.getElementById('rcpt-invoice-no').textContent = document.getElementById('input-invoice-no').value;
+            document.getElementById('rcpt-page-ref').textContent = document.getElementById('input-page-ref').value;
+            document.getElementById('rcpt-date').textContent = document.getElementById('input-date').value;
+            document.getElementById('rcpt-time').textContent = document.getElementById('input-time').value;
+            document.getElementById('rcpt-tx-no').textContent = document.getElementById('input-tx-no').value;
+            document.getElementById('rcpt-code').textContent = document.getElementById('input-code').value;
+            document.getElementById('rcpt-student-id').textContent = document.getElementById('input-student-id').value;
+            document.getElementById('rcpt-check-no').textContent = document.getElementById('input-check-no').value;
+
+            const studentName = document.getElementById('input-student-name').value.toUpperCase();
+            document.getElementById('rcpt-student-name').textContent = studentName;
+            document.getElementById('rcpt-in-payment-name').textContent = studentName;
+        }
+
+        const fieldIds = [
+            'input-school-name', 'input-school-address', 'input-invoice-no',
+            'input-page-ref', 'input-date', 'input-time', 'input-tx-no',
+            'input-code', 'input-student-id', 'input-check-no', 'input-student-name'
+        ];
+        fieldIds.forEach(id => {
+            document.getElementById(id).addEventListener('input', syncAllFields);
+        });
+
+        document.getElementById('btn-add-item').addEventListener('click', () => {
+            lineItems.push({ desc: '', amount: '' });
+            renderLineItems();
+        });
+
+        // Custom Logo Upload (updates both header logo and watermark)
+        document.getElementById('input-logo-upload').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                setReceiptLogos(evt.target.result);
+                document.getElementById('btn-reset-logo').classList.remove('hidden');
+            };
+            reader.readAsDataURL(file);
+        });
+
+        document.getElementById('btn-reset-logo').addEventListener('click', () => {
+            document.getElementById('input-logo-upload').value = '';
+            setReceiptLogos(DEFAULT_LOGO_SRC);
+            document.getElementById('btn-reset-logo').classList.add('hidden');
+        });
+
+        document.getElementById('btn-clear-form').addEventListener('click', () => {
+            ['input-invoice-no', 'input-page-ref', 'input-date', 'input-time', 'input-tx-no',
+             'input-code', 'input-student-id', 'input-check-no', 'input-student-name'].forEach(id => {
+                document.getElementById(id).value = '';
+            });
+            lineItems = [{ desc: '', amount: '' }];
+            syncAllFields();
+            renderLineItems();
+            showToast('Form cleared to blank template');
+        });
+
+        document.getElementById('btn-load-sample').addEventListener('click', () => {
+            document.getElementById('input-school-name').value = 'UNIVERSITY OF CEBU - MAIN CAMPUS';
+            document.getElementById('input-school-address').value = 'Sanciangko St., Cebu City, 6000 Philippines\nTIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777';
+            document.getElementById('input-invoice-no').value = '2244-053';
+            document.getElementById('input-page-ref').value = 'TK';
+            document.getElementById('input-date').value = '12/13/2026';
+            document.getElementById('input-time').value = '09:15 AM';
+            document.getElementById('input-tx-no').value = '99965';
+            document.getElementById('input-code').value = 'C331';
+            document.getElementById('input-student-id').value = '274708093';
+            document.getElementById('input-check-no').value = '';
+            document.getElementById('input-student-name').value = 'CLENT VIENCETH FAT';
+            lineItems = [{ desc: '01  tuition/misc fee', amount: '12951.00' }];
+            syncAllFields();
+            renderLineItems();
+            showToast('Sample data loaded');
+        });
+
+        document.getElementById('btn-print').addEventListener('click', () => {
+            window.print();
+        });
+
+        function showToast(msg) {
+            const el = document.getElementById('status-msg');
+            el.textContent = msg;
+            el.classList.remove('opacity-0');
+            setTimeout(() => {
+                el.classList.add('opacity-0');
+            }, 3000);
+        }
+
+        document.getElementById('btn-download-png').addEventListener('click', async () => {
+            const btn = document.getElementById('btn-download-png');
+            const originalText = btn.innerHTML;
+            btn.disabled = true;
+            btn.innerHTML = '<span>Exporting...</span>';
+
+            try {
+                const target = document.getElementById('receipt-capture');
+                const canvas = await html2canvas(target, {
+                    scale: 3,
+                    useCORS: true,
+                    allowTaint: true,
+                    backgroundColor: '#faf9f5'
+                });
+                const link = document.createElement('a');
+                const invNo = (document.getElementById('input-invoice-no').value || 'blank').replace(/[^a-zA-Z0-9-_]/g, '_');
+                link.download = `UC_Service_Invoice_${invNo}.png`;
+                link.href = canvas.toDataURL('image/png');
+                link.click();
+                showToast('PNG downloaded successfully!');
+            } catch (err) {
+                console.error(err);
+                showToast('Export failed. Opening Print / Save PDF...');
+                window.print();
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = originalText;
+            }
+        });
+
+        // Initialize on load
+        setReceiptLogos(DEFAULT_LOGO_SRC);
+        syncAllFields();
+        renderLineItems();
+    </script>
+</body>
+</html>

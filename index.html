@@ -353,17 +353,17 @@ TIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777</p>
                                     </div>
                                     <div class="receipt-box px-2.5 py-1.5 bg-[#faf9f5]/40">
                                         <div class="grid grid-cols-[54px_1fr] gap-y-0.5 items-baseline">
-                                            <span class="form-label text-[9px] text-right pr-2">Invoice No:</span>
-                                            <span id="rcpt-invoice-no" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">2244-053</span>
+                                            <span class="form-label text-[9px] text-right pr-2">Inv No:</span>
+                                            <span id="rcpt-invoice-no" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">27439782</span>
 
                                             <span class="form-label text-[9px] text-right pr-2">Date:</span>
-                                            <span id="rcpt-date" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">12/13/2026</span>
+                                            <span id="rcpt-date" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">12/15/2026</span>
 
                                             <span class="form-label text-[9px] text-right pr-2">Time:</span>
-                                            <span id="rcpt-time" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">09:15 AM</span>
+                                            <span id="rcpt-time" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">04:43 PM</span>
 
-                                            <span class="form-label text-[9px] text-right pr-2">Page/Ref:</span>
-                                            <span id="rcpt-page-ref" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">TK</span>
+                                            <span class="form-label text-[9px] text-right pr-2">Cashier:</span>
+                                            <span id="rcpt-cashier" class="dot-matrix-text text-[12px] leading-tight min-h-[15px]">LYN </span>
                                         </div>
                                     </div>
                                 </div>
@@ -373,20 +373,20 @@ TIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777</p>
                             <div class="relative z-10 mb-2">
                                 <div class="flex items-end gap-2 mb-0.5 px-1">
                                     <span class="form-label">Received from:</span>
-                                    <span id="rcpt-student-id" class="dot-matrix-text text-[12.5px] leading-none tracking-widest">274708093</span>
+                                    <span id="rcpt-student-id" class="dot-matrix-text text-[12.5px] leading-none tracking-widest">126456566</span>
                                 </div>
                                 <div class="receipt-box px-3 py-1.5 flex items-center justify-between min-h-[34px]">
                                     <span id="rcpt-student-name" class="dot-matrix-text text-[14px] uppercase tracking-wider">CLENT VIENCETH FAT</span>
-                                    <span id="rcpt-code" class="dot-matrix-text text-[13px] tracking-wider pl-4">C331</span>
+                                    <span id="rcpt-code" class="dot-matrix-text text-[13px] tracking-wider pl-4">BSIT </span>
                                 </div>
                             </div>
 
-                            <!-- Row 2: In payment of / Particulars to + PHP Amount Box -->
+                            <!-- Row 2: The Amount of (Words of Total Payment) + PHP Amount Box -->
                             <div class="relative z-10 flex gap-3 mb-2">
                                 <div class="flex-1">
                                     <div class="form-label px-1 mb-0.5">The Amount of</div>
                                     <div class="receipt-box px-3 py-1.5 min-h-[48px] flex flex-col justify-between">
-                                        <span id="rcpt-in-payment-name" class="dot-matrix-text text-[13.5px] uppercase tracking-wider">TWELVE_THOUSAND_NINE_HUNDRED_FIFTY_ONE_PESOS</span>
+                                        <span id="rcpt-amount-words" class="dot-matrix-text text-[12px] uppercase tracking-wider leading-tight">TWELVE_THOUSAND_NINE_HUNDRED_FIFTY_ONE_PESOS</span>
                                         <div class="flex items-center gap-2 mt-1">
                                             <span class="form-label text-[9.5px]">Check No.:</span>
                                             <span id="rcpt-check-no" class="dot-matrix-text text-[12px]"></span>
@@ -477,6 +477,67 @@ TIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777</p>
             });
         }
 
+        function numberToPesosWords(amount) {
+            const ones = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE'];
+            const teens = ['TEN', 'ELEVEN', 'TWELVE', 'THIRTEEN', 'FOURTEEN', 'FIFTEEN', 'SIXTEEN', 'SEVENTEEN', 'EIGHTEEN', 'NINETEEN'];
+            const tens = ['', '', 'TWENTY', 'THIRTY', 'FORTY', 'FIFTY', 'SIXTY', 'SEVENTY', 'EIGHTY', 'NINETY'];
+            const scales = ['', 'THOUSAND', 'MILLION', 'BILLION'];
+
+            function chunkToWords(num) {
+                let words = '';
+                const h = Math.floor(num / 100);
+                const rem = num % 100;
+
+                if (h > 0) words += ones[h] + ' HUNDRED';
+                if (rem >= 10 && rem <= 19) {
+                    words += (words ? ' ' : '') + teens[rem - 10];
+                } else {
+                    const t = Math.floor(rem / 10);
+                    const o = rem % 10;
+                    if (t > 0) words += (words ? ' ' : '') + tens[t];
+                    if (o > 0) words += (words ? (t > 0 ? '-' : ' ') : '') + ones[o];
+                }
+                return words;
+            }
+
+            const rounded = Math.round(Number(amount) * 100);
+            if (!isFinite(rounded) || rounded < 0) return '';
+
+            const pesos = Math.floor(rounded / 100);
+            const centavos = rounded % 100;
+
+            let pesoWords = 'ZERO';
+            if (pesos > 0) {
+                let n = pesos;
+                let scaleIdx = 0;
+                const parts = [];
+                while (n > 0) {
+                    const chunk = n % 1000;
+                    if (chunk > 0) {
+                        const chunkText = chunkToWords(chunk);
+                        parts.unshift(scales[scaleIdx] ? `${chunkText} ${scales[scaleIdx]}` : chunkText);
+                    }
+                    n = Math.floor(n / 1000);
+                    scaleIdx++;
+                }
+                pesoWords = parts.join(' ');
+            }
+
+            const pesoLabel = pesos === 1 ? 'PESO' : 'PESOS';
+            if (centavos > 0) {
+                const centWords = chunkToWords(centavos);
+                const centLabel = centavos === 1 ? 'CENTAVO' : 'CENTAVOS';
+                return `${pesoWords} ${pesoLabel} AND ${centWords} ${centLabel} ONLY`;
+            }
+            return `${pesoWords} ${pesoLabel} ONLY`;
+        }
+
+        function updateAmountWords(total, hasAnyAmount) {
+            const target = document.getElementById('rcpt-amount-words');
+            if (!target) return;
+            target.textContent = hasAnyAmount ? numberToPesosWords(total) : '';
+        }
+
         function escapeHtml(str) {
             const div = document.createElement('div');
             div.textContent = str;
@@ -551,6 +612,7 @@ TIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777</p>
             const formattedTotal = hasAnyAmount ? formatPHP(total) : '';
             document.getElementById('rcpt-header-amount').textContent = formattedTotal;
             document.getElementById('rcpt-total-amount').textContent = formattedTotal;
+            updateAmountWords(total, hasAnyAmount);
         }
 
         function updateReceiptTotalsAndPreview() {
@@ -582,13 +644,14 @@ TIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777</p>
             const formattedTotal = hasAnyAmount ? formatPHP(total) : '';
             document.getElementById('rcpt-header-amount').textContent = formattedTotal;
             document.getElementById('rcpt-total-amount').textContent = formattedTotal;
+            updateAmountWords(total, hasAnyAmount);
         }
 
         function syncAllFields() {
             document.getElementById('rcpt-school-name').textContent = document.getElementById('input-school-name').value;
             document.getElementById('rcpt-school-address').textContent = document.getElementById('input-school-address').value;
             document.getElementById('rcpt-invoice-no').textContent = document.getElementById('input-invoice-no').value;
-            document.getElementById('rcpt-page-ref').textContent = document.getElementById('input-page-ref').value;
+            document.getElementById('rcpt-cashier').textContent = document.getElementById('input-cashier').value;
             document.getElementById('rcpt-date').textContent = document.getElementById('input-date').value;
             document.getElementById('rcpt-time').textContent = document.getElementById('input-time').value;
             document.getElementById('rcpt-tx-no').textContent = document.getElementById('input-tx-no').value;
@@ -598,7 +661,6 @@ TIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777</p>
 
             const studentName = document.getElementById('input-student-name').value.toUpperCase();
             document.getElementById('rcpt-student-name').textContent = studentName;
-            document.getElementById('rcpt-in-payment-name').textContent = studentName;
         }
 
         const fieldIds = [
@@ -634,7 +696,7 @@ TIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777</p>
         });
 
         document.getElementById('btn-clear-form').addEventListener('click', () => {
-            ['input-invoice-no', 'input-page-ref', 'input-date', 'input-time', 'input-tx-no',
+            ['input-invoice-no', 'input-cashier', 'input-date', 'input-time', 'input-tx-no',
              'input-code', 'input-student-id', 'input-check-no', 'input-student-name'].forEach(id => {
                 document.getElementById(id).value = '';
             });
@@ -647,13 +709,13 @@ TIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777</p>
         document.getElementById('btn-load-sample').addEventListener('click', () => {
             document.getElementById('input-school-name').value = 'UNIVERSITY OF CEBU - MAIN CAMPUS';
             document.getElementById('input-school-address').value = 'Sanciangko St., Cebu City, 6000 Philippines\nTIN: 000-123-456-000 NON-VAT • Tel: (032) 255-7777';
-            document.getElementById('input-invoice-no').value = '2244-053';
-            document.getElementById('input-page-ref').value = 'TK';
-            document.getElementById('input-date').value = '12/13/2026';
-            document.getElementById('input-time').value = '09:15 AM';
-            document.getElementById('input-tx-no').value = '99965';
-            document.getElementById('input-code').value = 'C331';
-            document.getElementById('input-student-id').value = '274708093';
+            document.getElementById('input-invoice-no').value = '27437982';
+            document.getElementById('input-cashier').value = 'LYN ';
+            document.getElementById('input-date').value = '12/14/2026';
+            document.getElementById('input-time').value = '4:43 PM';
+            document.getElementById('input-tx-no').value = '00065';
+            document.getElementById('input-code').value = 'BSIT';
+            document.getElementById('input-student-id').value = '126456566';
             document.getElementById('input-check-no').value = '';
             document.getElementById('input-student-name').value = 'CLENT VIENCETH FAT';
             lineItems = [{ desc: '01  tuition/misc fee', amount: '12951.00' }];
